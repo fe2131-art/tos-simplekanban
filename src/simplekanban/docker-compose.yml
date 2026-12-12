@@ -1,0 +1,112 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Simple Kanban 1.0.0 is a simple
+    # kanban board (boards, lists,
+    # cards, comments, attachments,
+    # due dates). Packaged unmodified
+    # from the upstream author's
+    # Docker Hub image
+    # roura/simple-kanban:1.0.0,
+    # version-pinned for amd64 and
+    # arm64 (verified from the Docker
+    # Hub API), not a floating tag.
+    # One SQLite file plus an uploads
+    # folder; no MongoDB, Redis or
+    # other external database or
+    # service is needed.
+    # Licence: MIT (upstream LICENSE
+    # bundled verbatim as
+    # upstream-LICENSE.txt); Simple
+    # Kanban is a project of Alberto
+    # Roura.
+    image: roura/simple-kanban:1.0.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One mount: the app data folder
+    # is /data in the container. It
+    # holds kanban.db (boards, users,
+    # password hashes, sessions) and
+    # uploads/ (attachments).
+    # Privacy: deleting the app data
+    # folder deletes the database and
+    # attachments together. Back up
+    # the whole folder and keep
+    # copies of it private.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # Web UI: http://<NAS>:18641/
+    # (3000 inside the container). No
+    # other port is published.
+    # Authentication, verified live:
+    # there is no fixed, default or
+    # demo account and no open
+    # self-registration. On first
+    # visit the app asks you to
+    # create the admin account
+    # (password at least 8
+    # characters); finish this
+    # immediately after installing,
+    # before anyone else on the
+    # network can create it. After
+    # that only an admin can create
+    # further users. Do not publish
+    # port 18641 directly to the
+    # internet; for public access
+    # put a TLS reverse proxy in
+    # front and set COOKIE_SECURE
+    # to true.
+    ports:
+      - "18641:3000"
+    # No secret is written in this
+    # file; sessions are random
+    # tokens whose hashes are stored
+    # in the database. COOKIE_SECURE
+    # is false for plain HTTP on a
+    # LAN; behind a TLS reverse
+    # proxy set it to true.
+    # Third-party API disclosure: the
+    # app makes no external
+    # connection by default and has
+    # no telemetry (Next.js telemetry
+    # is disabled in the image). The
+    # optional WeKan importer is a
+    # command-line tool that is not
+    # run by this package; only if
+    # you run it yourself does it
+    # connect to the WeKan MongoDB
+    # you point it at.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - COOKIE_SECURE=false
+    # user: "0:0" is DELIBERATE and
+    # only for startup: the upstream
+    # image has no entrypoint and no
+    # USER, so this wrapper gives
+    # /data to the node user
+    # (uid 1000) and then drops
+    # privileges with setpriv; the
+    # app itself runs as uid 1000,
+    # not root. No privileged mode,
+    # no extra capabilities and no
+    # docker socket are needed.
+    user: "0:0"
+    entrypoint: ["sh", "-c", "mkdir -p /data/uploads && chown -R 1000:1000 /data && HOME=/home/node exec setpriv --reuid=1000 --regid=1000 --clear-groups node_modules/.bin/next start -H 0.0.0.0"]
+    # Healthcheck: probe the login
+    # page with the node runtime
+    # already in the image (verified
+    # live: HTTP 200). The probe only
+    # talks to 127.0.0.1 inside the
+    # container.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18641
+    protocol: http
