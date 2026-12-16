@@ -80,19 +80,21 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - COOKIE_SECURE=false
-    # user: "0:0" is DELIBERATE and
-    # only for startup: the upstream
-    # image has no entrypoint and no
-    # USER, so this wrapper gives
-    # /data to the node user
-    # (uid 1000) and then drops
-    # privileges with setpriv; the
-    # app itself runs as uid 1000,
-    # not root. No privileged mode,
-    # no extra capabilities and no
+    # Non-root (V1
+    # rectification): the app
+    # runs as the node user
+    # (uid 1000). The installer
+    # gives /data to that user,
+    # so the wrapper only
+    # creates the folder and
+    # starts the server
+    # directly as uid 1000,
+    # never as root. No
+    # privileged mode, no extra
+    # capabilities and no
     # docker socket are needed.
-    user: "0:0"
-    entrypoint: ["sh", "-c", "mkdir -p /data/uploads && chown -R 1000:1000 /data && HOME=/home/node exec setpriv --reuid=1000 --regid=1000 --clear-groups node_modules/.bin/next start -H 0.0.0.0"]
+    user: "1000:1000"
+    entrypoint: ["sh", "-c", "mkdir -p /data/uploads && HOME=/home/node exec node_modules/.bin/next start -H 0.0.0.0"]
     # Healthcheck: probe the login
     # page with the node runtime
     # already in the image (verified
